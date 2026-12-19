@@ -11,3 +11,18 @@ __pycache__/
 # Logs and local cache
 *.log
 .cache/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# IDE & OS files
+.vscode/
+
+# Node / Frontend dependencies & builds
+node_modules/
+dist/
+build/
+.vite/
+*.local
