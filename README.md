@@ -91,6 +91,34 @@ On first run it creates `.venv` and installs the UI's dependencies.
 
 The model server (`:18434`) needs no command. Hermes starts it on the first message.
 
+### Stop Hermes and free the GPU
+
+The model runs inside the Hermes gateway (`hermes gateway run` → llama-server router → model
+process), so stopping the gateway also stops the model.
+
+**Option 1: stop everything (recommended).** Press **Ctrl+C** in the terminal running
+`hermes gateway run`. If you can't find that window:
+
+```powershell
+Stop-Process -Id (Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'hermes.exe" gateway run' }).ProcessId
+Get-Process llama-server -ErrorAction SilentlyContinue | Stop-Process   # Windows leaves the model process behind after a force-kill
+```
+
+**Option 2: unload only the model and keep Hermes running.** This frees GPU memory, and the
+model reloads automatically on the next message:
+
+```powershell
+$key = (Get-Content "$env:LOCALAPPDATA\hermes\runtimes\llamacpp\.api_key" -Raw).Trim()
+Invoke-RestMethod -Method Post http://127.0.0.1:18434/models/unload `
+  -Headers @{ Authorization = "Bearer $key" } -ContentType 'application/json' `
+  -Body '{"model":"Inkling-2-Mini-UD-IQ3_XXS"}'   # use the name from model.default
+```
+
+**Check:** `nvidia-smi --query-gpu=memory.used --format=csv` should drop from about 12–14 GB to under 1 GB.
+
+To stop the backend and UI, press Ctrl+C in their terminals, or close the minimized windows
+that `npm run dev` opened.
+
 ### Test, check, evaluate
 
 | Command | What it does |
@@ -166,7 +194,7 @@ hermes-local-ai/
 - [x] Multi-turn conversations (Hermes session continuity).
 - [x] One-command dev launcher, backend tests (9/9), typecheck and build passing.
 - [x] Verified live: tool run → approval → command executed → final answer, through the UI's API path.
-
+- [x] **Model quant comparison:** IQ3_XXS vs Q4_K_XL both score 12/12; IQ3 is about 3.9× faster, so IQ3 stays the default ([evals/README.md](evals/README.md)).
 ### Not done yet
 
 - [ ] **Native desktop window:** Tauri needs Rust (`winget install Rustlang.Rustup`) and `src-tauri/main.rs` wiring.
@@ -174,7 +202,6 @@ hermes-local-ai/
 - [ ] **Full chat tested by hand in the UI:** only the API path and the start screen have been checked.
 - [ ] **Harder evals:** the current set is too easy to tell setups apart; add multi-step tasks.
 - [ ] **Prompt overhead:** about 13k tokens of Hermes instructions and tool definitions go with every request; trim with toolsets.
-- [ ] **Model quant comparison:** IQ3_XXS vs Q4 (about a 16 GB download) using the evals.
 - [ ] **Phase 2, knowledge (RAG):** MCP `knowledge_search` (BM25 + embeddings + reranker), document ingest, citations in the UI.
 - [ ] **Phase 3, trust:** memory and skills editors, model manager (start/stop, VRAM, quant swap), approval history.
 - [ ] **Phase 4, smarts:** tuned toolsets, plan/act/verify skills, a larger eval suite.
@@ -186,6 +213,7 @@ hermes-local-ai/
 ## More docs
 
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): setup, daily loop, and the Hermes API facts this code relies on.
+- [evals/README.md](evals/README.md): how to run the evals and compare quants, plus the quant research result.
 - `docs/ARCHITECTURE.md`, `ROADMAP.md`, `API_CONTRACTS.md`, `DATABASE.md`, `SECURITY.md`: still placeholders.
 
 ## License
