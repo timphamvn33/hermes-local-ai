@@ -1,0 +1,15 @@
+{
+  "name": "hermes-local-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop app + harness around a local Hermes Agent",
+  "scripts": {
+    "dev": "powershell -ExecutionPolicy Bypass -File infrastructure/scripts/dev.ps1",
+    "ui": "npm --prefix apps/desktop run dev",
+    "backend": "cd apps/backend && ..\\..\\.venv\\Scripts\\python -m app.main",
+    "test": ".venv\\Scripts\\python -m pytest -q",
+    "typecheck": "npm --prefix apps/desktop run typecheck",
+    "build": "npm --prefix apps/desktop run build",
+    "eval": "py -3.13 evals/run_evals.py"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "productName": "Hermes Local",
+  "version": "0.1.0",
+  "identifier": "com.hermes.local-ai",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Hermes Local",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 720,
+        "minHeight": 520
+      }
+    ]
+  },
+  "plugins": []
+}
