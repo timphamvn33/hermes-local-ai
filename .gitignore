@@ -1,0 +1,13 @@
+# Runtime data — not versioned
+data/
+
+# Dependencies and build output
+node_modules/
+target/
+.venv/
+__pycache__/
+*.pyc
+
+# Logs and local cache
+*.log
+.cache/

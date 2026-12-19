@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hermes-harness": {
+      "command": "py",
+      "args": ["-3.13", "mcp-servers/custom-tools/hermes_harness_mcp.py"]
+    }
+  }
+}
