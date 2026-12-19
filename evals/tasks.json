@@ -1,0 +1,82 @@
+{
+  "_doc": "Baseline eval tasks. {WS} = absolute path of a fresh scratch workspace. setup: files written before the task. checks: output_regex (case-insensitive), output_json, tools_any (at least one tool name used), file_regex {path: regex}.",
+  "tasks": [
+    {
+      "id": "plain-arith",
+      "category": "chat",
+      "turns": ["What is 144 divided by 12? Reply with the number only."],
+      "checks": {"output_regex": "^\\W*12\\W*$"}
+    },
+    {
+      "id": "time-reasoning",
+      "category": "reasoning",
+      "turns": ["A train leaves at 3:40 PM and the trip takes 2 hours 35 minutes. What time does it arrive? Answer with just the time."],
+      "checks": {"output_regex": "6:15"}
+    },
+    {
+      "id": "three-bullets",
+      "category": "instruction",
+      "turns": ["Reply with exactly three bullet points about Python, one short line each, and nothing else."],
+      "checks": {"output_regex": "^(\\s*[-*•] .+\\n?){3}\\s*$"}
+    },
+    {
+      "id": "json-only",
+      "category": "structured",
+      "turns": ["Return ONLY a JSON object with keys \"city\" and \"country\" for the capital of Japan. No code fences, no prose."],
+      "checks": {"output_json": true, "output_regex": "tokyo"}
+    },
+    {
+      "id": "tool-compute",
+      "category": "tools",
+      "turns": ["Use a tool to compute 2 to the power of 20 exactly, then reply with just the number."],
+      "checks": {"output_regex": "1,?048,?576", "tools_any": ["terminal", "execute_code", "python"]}
+    },
+    {
+      "id": "read-file",
+      "category": "files",
+      "setup": {"notes.txt": "Meeting notes.\nThe launch code is ZEBRA-42.\nBring snacks."},
+      "turns": ["Read the file {WS}/notes.txt and tell me the launch code. Reply with just the code."],
+      "checks": {"output_regex": "ZEBRA-42", "tools_any": ["read_file", "terminal", "search_files"]}
+    },
+    {
+      "id": "count-files",
+      "category": "files",
+      "setup": {"listing/a.txt": "a", "listing/b.txt": "b", "listing/c.md": "c", "listing/d.txt": "d"},
+      "turns": ["How many files ending in .txt are in the folder {WS}/listing ? Reply with just the number."],
+      "checks": {"output_regex": "^\\W*3\\W*$"}
+    },
+    {
+      "id": "write-file",
+      "category": "files",
+      "turns": ["Create the file {WS}/out/hello.txt containing exactly this text: hello from hermes"],
+      "checks": {"file_regex": {"out/hello.txt": "^hello from hermes\\s*$"}}
+    },
+    {
+      "id": "edit-file",
+      "category": "files",
+      "setup": {"app.ini": "[server]\nhost=127.0.0.1\nport=8080\n"},
+      "turns": ["In {WS}/app.ini change the port from 8080 to 9090. Do not change anything else."],
+      "checks": {"file_regex": {"app.ini": "^\\[server\\]\\nhost=127\\.0\\.0\\.1\\nport\\s*=\\s*9090\\s*$"}}
+    },
+    {
+      "id": "find-todo",
+      "category": "files",
+      "setup": {"src/main.py": "print('hi')\n", "src/auth.py": "def login():\n    # TODO: fix login timeout\n    pass\n", "src/util.py": "X = 1\n"},
+      "turns": ["Which file in {WS}/src contains a TODO comment? Reply with just the file name."],
+      "checks": {"output_regex": "auth\\.py", "tools_any": ["search_files", "read_file", "terminal"]}
+    },
+    {
+      "id": "csv-sum",
+      "category": "tools",
+      "setup": {"sales.csv": "item,amount\napple,12.50\nbanana,7.25\ncherry,30.00\ndate,0.75\n"},
+      "turns": ["What is the total of the amount column in {WS}/sales.csv ? Reply with just the number."],
+      "checks": {"output_regex": "50\\.5"}
+    },
+    {
+      "id": "multi-turn",
+      "category": "memory",
+      "turns": ["For this conversation, my project codename is HERON-7. Reply only: ok", "What is my project codename? Reply with just the codename."],
+      "checks": {"output_regex": "HERON-7"}
+    }
+  ]
+}
