@@ -1,4 +1,4 @@
-import type { Health, RunEvent } from "../types";
+import type { Health, KnowledgeDoc, KnowledgeHit, McpServer, RunEvent, Skill, Toolset, UploadResult, Warmup } from "../types";
 
 const BASE = "/api";
 
@@ -18,6 +18,32 @@ async function json<T>(res: Response): Promise<T> {
 
 const post = (path: string, body: unknown) =>
   fetch(BASE + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const del = (path: string) => fetch(BASE + path, { method: "DELETE" }).then((r) => json<unknown>(r));
+const get = <T>(path: string) => fetch(BASE + path).then((r) => json<T>(r));
+const upload = <T>(path: string, field: string, files: File[]) => {
+  const form = new FormData();
+  files.forEach((f) => form.append(field, f));
+  return fetch(BASE + path, { method: "POST", body: form }).then((r) => json<T>(r));
+};
+
+/** Skills, tools, MCP servers, knowledge base and warm-up. */
+export const manage = {
+  warmup: () => get<Warmup>("/warmup"),
+  rewarm: () => post("/warmup", {}).then((r) => json<Warmup>(r)),
+  toolsets: () => get<{ toolsets: Toolset[]; mcp_servers: McpServer[] }>("/toolsets"),
+  setToolset: (name: string, enabled: boolean) => post(`/toolsets/${encodeURIComponent(name)}`, { enabled }).then((r) => json(r)),
+  setMcp: (name: string, enabled: boolean) => post(`/mcp/${encodeURIComponent(name)}`, { enabled }).then((r) => json(r)),
+  uploadTool: (file: File) => upload<{ name: string }>("/mcp-upload", "file", [file]),
+  deleteTool: (name: string) => del(`/mcp/${encodeURIComponent(name)}`),
+  skills: () => get<{ skills: Skill[] }>("/skills"),
+  setSkills: (names: string[], enabled: boolean) => post("/skills/bulk", { names, enabled }).then((r) => json(r)),
+  uploadSkill: (file: File) => upload<{ name: string; replaced: boolean }>("/skills-upload", "file", [file]),
+  deleteSkill: (name: string) => del(`/skills/${encodeURIComponent(name)}`),
+  knowledge: () => get<{ stats: { documents: number; chunks: number; embed_model: string }; documents: KnowledgeDoc[] }>("/knowledge"),
+  uploadDocs: (files: File[]) => upload<{ results: UploadResult[] }>("/knowledge/upload", "files", files),
+  deleteDoc: (id: number) => del(`/knowledge/${id}`),
+  search: (query: string, k = 5) => post("/knowledge/search", { query, k }).then((r) => json<{ hits: KnowledgeHit[] }>(r)),
+};
 
 export const api = {
   health: () => fetch(`${BASE}/health`).then((r) => json<Health>(r)),

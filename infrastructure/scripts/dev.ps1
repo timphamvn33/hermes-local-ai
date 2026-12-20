@@ -13,7 +13,8 @@ function Test-Up($url) {
 if (-not (Test-Path $py)) {
     Write-Host "Creating .venv and installing backend deps..."
     & py -3.13 -m venv (Join-Path $root ".venv")
-    & $py -m pip install -q "fastapi>=0.115" "uvicorn>=0.30" "httpx>=0.27" "pytest>=8" "pytest-asyncio>=0.24"
+    & $py -m pip install -q "fastapi>=0.115" "uvicorn>=0.30" "httpx>=0.27" "python-multipart>=0.0.9" "pyyaml>=6" `
+        "numpy>=2" "fastembed>=0.5" "pypdf>=5" "pytest>=8" "pytest-asyncio>=0.24"
 }
 if (-not (Test-Path (Join-Path $root "apps\desktop\node_modules"))) {
     Push-Location (Join-Path $root "apps\desktop"); npm install --no-audit --no-fund; Pop-Location

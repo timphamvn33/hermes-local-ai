@@ -65,8 +65,67 @@ export interface Session {
   updatedAt: number;
 }
 
+export interface Warmup {
+  state: "idle" | "waiting" | "warming" | "ready" | "failed";
+  prompt_tokens: number | null;
+  seconds: number | null;
+  error: string | null;
+  updated_at: number | null;
+}
+
 export interface Health {
   backend: { ok: boolean };
   hermes: { ok: boolean; version?: string; error?: string };
   model_server: { url: string | null; running: boolean };
+  warmup?: Warmup;
+}
+
+export interface Toolset {
+  name: string;
+  label: string;
+  description: string;
+  enabled: boolean;
+  configured: boolean;
+  tools: string[];
+}
+
+export interface McpServer {
+  name: string;
+  transport: string | null;
+  enabled: boolean;
+  source: "uploaded" | "app" | "hermes";
+}
+
+export interface Skill {
+  name: string;
+  description: string;
+  category: string | null;
+  enabled: boolean;
+  essential: boolean;
+  source: "uploaded" | "hermes";
+}
+
+export interface KnowledgeDoc {
+  id: number;
+  name: string;
+  kind: string;
+  size: number;
+  pages: number | null;
+  chunks: number;
+  created_at: number;
+}
+
+export interface KnowledgeHit {
+  doc_id: number;
+  doc: string;
+  page: number | null;
+  text: string;
+  score: number;
+}
+
+export interface UploadResult {
+  file: string;
+  ok: boolean;
+  error?: string;
+  document?: KnowledgeDoc & { duplicate: boolean };
 }
