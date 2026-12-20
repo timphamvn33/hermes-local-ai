@@ -63,6 +63,9 @@ class HermesClient:
     async def health(self) -> dict:
         return await self._request("GET", "/v1/health")
 
+    async def get_json(self, path: str) -> dict:
+        return await self._request("GET", path)
+
     async def create_run(self, text: str, session_id: str | None = None) -> dict:
         body: dict[str, Any] = {"input": text}
         if session_id:

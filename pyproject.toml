@@ -17,6 +17,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-asyncio>=0.24"]
 
+[tool.pyright]
+extraPaths = ["apps/backend"]  # lets the editor resolve `app.*` (mcp-servers, tests)
+
 [tool.pytest.ini_options]
 testpaths = ["apps/backend/tests"]
 pythonpath = ["apps/backend"]
