@@ -7,6 +7,11 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.30",
     "httpx>=0.27",
+    "python-multipart>=0.0.9",  # file uploads
+    "pyyaml>=6",                # read Hermes config.yaml / SKILL.md frontmatter
+    "numpy>=2",                 # vector search
+    "fastembed>=0.5",           # local ONNX embeddings (CPU)
+    "pypdf>=5",                 # PDF text extraction
 ]
 
 [project.optional-dependencies]

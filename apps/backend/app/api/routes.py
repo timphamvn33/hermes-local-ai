@@ -60,7 +60,8 @@ async def health(request: Request) -> dict:
     url = model_server_url(request.app.state.settings)
     # Hermes starts llama-server on demand, so "not running" is normal when idle.
     return {"backend": {"ok": True}, "hermes": hermes,
-            "model_server": {"url": url, "running": _port_open(url)}}
+            "model_server": {"url": url, "running": _port_open(url)},
+            "warmup": request.app.state.warmup.snapshot()}
 
 
 @router.post("/runs")

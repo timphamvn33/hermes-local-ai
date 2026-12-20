@@ -15,6 +15,7 @@ def default_hermes_home() -> Path:
 class Settings:
     hermes_url: str = os.environ.get("HERMES_API_URL", "http://127.0.0.1:8642")
     hermes_home: Path = field(default_factory=default_hermes_home)
+    repo_root: Path = field(default_factory=lambda: Path(__file__).resolve().parents[4])
     host: str = "127.0.0.1"
     port: int = int(os.environ.get("HARNESS_PORT", "8765"))
     # Requests may only come from the local UI (Vite dev server or the Tauri webview).

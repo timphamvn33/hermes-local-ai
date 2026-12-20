@@ -3,9 +3,10 @@
 A local-first AI agent for your desktop. It wraps a locally installed
 [Hermes Agent](https://hermes-agent.nousresearch.com/docs) and a local model
 (Inkling 2 Mini, served by llama.cpp) with a chat UI, a thin backend, evals, and
-eventually RAG, MCP tools and skills. Nothing leaves your machine.
+local RAG (your own documents), MCP tools and skills you can switch on and off. Nothing leaves your machine.
 
-> **Status:** Phase 0 (runtime + baseline) and Phase 1 (chat app) are done.
+> **Status:** Phase 0 (runtime + baseline) and Phase 1 (chat app) are done. Phase 2 has started:
+> model warm-up, the Tools / Skills / Knowledge pages, uploads and local RAG all work.
 > The app runs in the browser at `http://localhost:5173`. The native desktop window
 > (Tauri) is configured but not built yet.
 
@@ -16,12 +17,16 @@ eventually RAG, MCP tools and skills. Nothing leaves your machine.
 ```
 ┌──────────────────────────── UI: React + TypeScript (Vite :5173) ────────────────────────────┐
 │  Sidebar (chats) │ Chat (streaming markdown) │ Tool timeline │ Approval cards │ Status bar   │
+│  Tools page (toolset + MCP switches) │ Skills page (switches, upload) │ Knowledge page (RAG) │
 └───────────────┬─────────────────────────────────────────────────────────────────────────────┘
                 │  /api/*  (Vite dev proxy · same origin)
 ┌───────────────▼──────────── Backend: FastAPI (Python 3.13, :8765) ──────────────────────────┐
 │  • holds the Hermes API key (never sent to the UI)                                          │
 │  • accepts only local hosts/origins (the agent runs tools on this PC)                        │
 │  • proxies the Runs API and passes the SSE event stream through unchanged                   │
+│  • warm-up: loads the model + prompt cache at start and after every toggle                  │
+│  • admin: toggles toolsets/skills/MCP via the `hermes` CLI; saves uploaded skills and tools  │
+│  • knowledge store: SQLite FTS5 (BM25) + fastembed vectors, merged with RRF                 │
 └───────────────┬─────────────────────────────────────────────────────────────────────────────┘
                 │  HTTP + SSE, Bearer API_SERVER_KEY
 ┌───────────────▼──────────── Hermes Agent gateway · API server (:8642) ──────────────────────┐
@@ -29,8 +34,8 @@ eventually RAG, MCP tools and skills. Nothing leaves your machine.
 └───────────────┬───────────────────────────────────────────────┬─────────────────────────────┘
                 │  OpenAI-compatible chat API                    │  MCP (stdio)
 ┌───────────────▼────────────────────────────┐   ┌──────────────▼──────────────────────────────┐
-│ llama-server router (:18434)               │   │ MCP servers (planned: knowledge_search/RAG, │
-│ Inkling-2-Mini-UD-IQ3_XXS · 64k ctx · q8 KV │   │ custom tools)                               │
+│ llama-server router (:18434)               │   │ MCP: knowledge (knowledge_search, list)     │
+│ Inkling-2-Mini-UD-IQ3_XXS · 64k ctx · q8 KV │   │      + your uploaded tools (mcp-servers/user)│
 │ started on demand by Hermes · RTX 4060 Ti   │   └─────────────────────────────────────────────┘
 └────────────────────────────────────────────┘
 ```
@@ -54,6 +59,7 @@ eventually RAG, MCP tools and skills. Nothing leaves your machine.
 | Desktop shell | Tauri 2 (configured, **needs Rust to build**) | `apps/desktop/src-tauri` |
 | Backend | Python 3.13, FastAPI, Uvicorn, httpx (async + SSE streaming) | `apps/backend/app` |
 | Backend tests | pytest, fake Hermes via `httpx.MockTransport` (no model needed) | `apps/backend/tests` |
+| RAG | fastembed (ONNX, CPU, `BAAI/bge-small-en-v1.5`), SQLite FTS5 + numpy cosine, RRF fusion, pypdf | `apps/backend/app/knowledge`, `mcp-servers/knowledge` |
 | Agent | Hermes Agent v1.0.7 (gateway API server, Runs API) | `%LOCALAPPDATA%\hermes` |
 | Model runtime | llama.cpp `llama-server` (CUDA, router mode), managed by Hermes | `%LOCALAPPDATA%\hermes\runtimes\llamacpp` |
 | Model | Inkling 2 Mini (26.4B MoE, ~3.4B active), GGUF `UD-IQ3_XXS` | `%LOCALAPPDATA%\hermes\models` |
@@ -119,11 +125,25 @@ Invoke-RestMethod -Method Post http://127.0.0.1:18434/models/unload `
 To stop the backend and UI, press Ctrl+C in their terminals, or close the minimized windows
 that `npm run dev` opened.
 
+### Tools, skills and knowledge (in the app)
+
+| Page | What you can do |
+|---|---|
+| **Tools** (`#tools`) | Turn Hermes toolsets and MCP servers on/off. Upload a tool: a Python MCP server file (start from [mcp-servers/templates/example_tool.py](mcp-servers/templates/example_tool.py)). It is saved to `mcp-servers/user/` and registered with Hermes. |
+| **Skills** (`#skills`) | Turn skills on/off (one at a time, per category, or all). Upload a `SKILL.md`. It is saved to `skills/uploaded/` and Hermes sees it right away. |
+| **Knowledge** (`#knowledge`) | Drop PDF / txt / md / csv / json / code files. They are chunked, embedded and searchable; the agent uses the `knowledge_search` tool and cites file + page. Has a test search box. |
+
+Notes:
+- Each switch makes the **next** message slower once, because the prompt cache is rebuilt. The backend warms it up again for you.
+- MCP changes (tool on/off/upload) reach the agent about 30 s later, when Hermes reloads MCP servers.
+- Skill switches are global in Hermes (they also apply to the Hermes CLI). The `hermes-agent` skill can't be turned off.
+- The prompt meter shows how many tokens Hermes sends with every message. Fewer tools and skills = faster replies.
+
 ### Test, check, evaluate
 
 | Command | What it does |
 |---|---|
-| `npm test` | Backend tests (9 tests, fake Hermes) |
+| `npm test` | Backend tests (28 tests, fake Hermes, fake embedder) |
 | `npm run typecheck` | Frontend TypeScript check |
 | `npm run build` | Production build of the UI to `apps/desktop/dist` |
 | `npm run eval` | 12 baseline tasks against the **live** agent (results go to `data/evals/results/`) |
@@ -140,35 +160,42 @@ hermes-local-ai/
 │  │  ├─ app/
 │  │  │  ├─ main.py                 app factory, host/origin guards, uvicorn entry
 │  │  │  ├─ api/routes.py           /api/health, /api/runs, events (SSE), stop, approval
+│  │  │  ├─ api/manage.py           /api/warmup, toolsets, mcp, skills, knowledge (upload/search)
 │  │  │  ├─ core/config.py          settings, reads Hermes API key + model URL
 │  │  │  ├─ harness/hermes_client.py  async client for the Hermes Runs API
-│  │  │  └─ database/ knowledge/ runtime/ …   empty, reserved for later phases
-│  │  └─ tests/test_api.py          backend tests against a fake Hermes
+│  │  │  ├─ harness/hermes_admin.py   toggles + uploads through the `hermes` CLI
+│  │  │  ├─ knowledge/store.py      ingest (PDF/text), chunking, embeddings, hybrid search
+│  │  │  └─ services/warmup.py      model + prompt-cache warm-up
+│  │  └─ tests/                     api, admin, knowledge, warmup, manage-api tests
 │  └─ desktop/                      UI (React + Vite) and Tauri shell
 │     ├─ src/
 │     │  ├─ app/App.tsx             layout: sidebar + chat + status bar
 │     │  ├─ components/chat/        ChatView (composer, empty state), AgentMessage
 │     │  ├─ components/execution/   ToolTimeline, ApprovalCard
 │     │  ├─ components/sidebar/     chat list
-│     │  ├─ components/shared/      StatusBar (backend / Hermes / model health)
+│     │  ├─ components/shared/      StatusBar, Switch, PromptMeter, DropZone
 │     │  ├─ services/api.ts         REST calls + SSE reader with Last-Event-ID resume
 │     │  ├─ stores/sessions.ts      chat state, Hermes event → UI reducer, local storage
 │     │  ├─ hooks/useHealth.ts      health polling
 │     │  ├─ types/                  shared TS types
-│     │  ├─ features/               empty, reserved (knowledge, models, skills, …)
+│     │  ├─ features/               tools/, skills/, knowledge/ pages
+│     │  ├─ config.ts               your name + the greeting text
 │     │  └─ styles.css              theme tokens (light/dark) and layout
 │     ├─ src-tauri/                 Tauri config (main.rs is still a stub)
 │     └─ vite.config.ts             dev server :5173, /api proxy → :8765
 ├─ evals/
 │  ├─ tasks.json                    12 tasks: chat, reasoning, JSON, tools, files, memory
 │  └─ run_evals.py                  runner (Runs API, auto-approves inside a scratch workspace)
-├─ mcp-servers/custom-tools/
-│  └─ hermes_harness_mcp.py         dev MCP server: hermes_status / hermes_ask / hermes_logs
+├─ mcp-servers/
+│  ├─ custom-tools/hermes_harness_mcp.py  dev MCP server (for Claude Code): hermes_status / ask / logs
+│  ├─ knowledge/knowledge_mcp.py    RAG MCP server for the agent: knowledge_search, knowledge_list
+│  ├─ templates/example_tool.py     starting point for your own tool
+│  └─ user/                         tools uploaded from the app
 ├─ infrastructure/scripts/dev.ps1   one-command dev launcher
-├─ skills/                          skills for the product's Hermes agent (empty)
+├─ skills/                          skills for the product's Hermes agent (uploaded/ = from the app)
 ├─ packages/                        shared-types, api-contracts, ui-components (empty)
 ├─ resources/                       models, inference, runtime (empty)
-├─ data/                            runtime data, gitignored (eval results, future index/DB)
+├─ data/                            runtime data, gitignored (eval results, knowledge/kb.sqlite, embedding model)
 ├─ docs/                            DEVELOPMENT.md (filled in); other docs still placeholders
 ├─ .claude/skills/                  skills for Claude Code while developing this repo
 ├─ package.json                     root scripts (dev, test, eval, …)
@@ -195,14 +222,23 @@ hermes-local-ai/
 - [x] One-command dev launcher, backend tests (9/9), typecheck and build passing.
 - [x] Verified live: tool run → approval → command executed → final answer, through the UI's API path.
 - [x] **Model quant comparison:** IQ3_XXS vs Q4_K_XL both score 12/12; IQ3 is about 3.9× faster, so IQ3 stays the default ([evals/README.md](evals/README.md)).
+
+**Phase 2: speed, control, knowledge (in progress)**
+- [x] Warm-up at backend start: first "hello" went from 14.9 s to about 1.8 s.
+- [x] Greeting message from the agent and a prompt-size meter.
+- [x] Tools page: toolset and MCP switches, tool upload, delete (switches apply without a restart).
+- [x] Skills page: search, per-category and all on/off, `SKILL.md` upload, delete.
+- [x] Knowledge page and RAG: PDF/text ingest, hybrid BM25 + vector search, `knowledge_search` MCP tool. Verified: the agent answered from an uploaded PDF and cited the page.
+- [x] Evals after the changes: 12/12 in 61.9 s (no regression).
+
 ### Not done yet
 
 - [ ] **Native desktop window:** Tauri needs Rust (`winget install Rustlang.Rustup`) and `src-tauri/main.rs` wiring.
 - [ ] **Clarifying questions:** the agent's mid-task questions aren't shown in the UI yet.
 - [ ] **Full chat tested by hand in the UI:** only the API path and the start screen have been checked.
 - [ ] **Harder evals:** the current set is too easy to tell setups apart; add multi-step tasks.
-- [ ] **Prompt overhead:** about 13k tokens of Hermes instructions and tool definitions go with every request; trim with toolsets.
-- [ ] **Phase 2, knowledge (RAG):** MCP `knowledge_search` (BM25 + embeddings + reranker), document ingest, citations in the UI.
+- [ ] **Prompt overhead:** now in your hands on the Tools/Skills pages; no recommended "lean" preset yet.
+- [ ] **RAG extras:** reranker, citations shown as chips in the chat, OCR for scanned PDFs, Word/Excel files, RAG evals.
 - [ ] **Phase 3, trust:** memory and skills editors, model manager (start/stop, VRAM, quant swap), approval history.
 - [ ] **Phase 4, smarts:** tuned toolsets, plan/act/verify skills, a larger eval suite.
 - [ ] **Phase 5, reach:** optional cloud escalation (with consent), voice, image input, scheduled jobs.
