@@ -1,21 +1,41 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { AgentTurn, Session } from "../../types";
+import { GREETING } from "../../config";
+import type { AgentTurn, Session, Warmup } from "../../types";
+import { Emblem } from "../shared/Emblem";
+import { PromptMeter } from "../shared/PromptMeter";
+import type { View } from "../sidebar/Sidebar";
 import { AgentMessage } from "./AgentMessage";
+import { Hero } from "./Hero";
 
 interface Props {
   session: Session;
+  warmup?: Warmup;
   onSend: (text: string) => void;
   onStop: (t: AgentTurn) => void;
   onAnswer: (t: AgentTurn, index: number, choice: string) => Promise<void>;
+  onOpen: (v: View) => void;
 }
 
 const SUGGESTIONS = [
   "What can you do on this computer?",
+  "Search my documents for anything about vacation policy",
   "List the files in my Downloads folder",
-  "Summarize what you remember about me",
 ];
 
-export function ChatView({ session, onSend, onStop, onAnswer }: Props) {
+/** The agent's opening line. Shown instantly (no model call) while the model warms up. */
+function Greeting({ warmup, showStatus }: { warmup?: Warmup; showStatus: boolean }) {
+  return (
+    <div className="msg msg-agent greeting">
+      <div className="avatar" aria-hidden><Emblem /></div>
+      <div className="msg-body">
+        <div className="markdown"><p>{GREETING}</p></div>
+        {showStatus && <div className="msg-meta"><PromptMeter warmup={warmup} /></div>}
+      </div>
+    </div>
+  );
+}
+
+export function ChatView({ session, warmup, onSend, onStop, onAnswer, onOpen }: Props) {
   const [draft, setDraft] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -44,11 +64,10 @@ export function ChatView({ session, onSend, onStop, onAnswer }: Props) {
     <main className="chat">
       <div className="chat-scroll" ref={scroller}>
         {session.turns.length === 0 ? (
-          <div className="empty">
-            <div className="empty-logo">☤</div>
-            <h1>Hermes Local</h1>
-            <p>Your agent runs entirely on this machine.</p>
-            <div className="suggestions">
+          <div className="turns">
+            <Hero onOpen={onOpen} />
+            <Greeting warmup={warmup} showStatus />
+            <div className="suggestions suggestions-left">
               {SUGGESTIONS.map((s) => (
                 <button key={s} className="suggestion" onClick={() => submit(s)}>{s}</button>
               ))}
@@ -56,6 +75,7 @@ export function ChatView({ session, onSend, onStop, onAnswer }: Props) {
           </div>
         ) : (
           <div className="turns">
+            <Greeting warmup={warmup} showStatus={false} />
             {session.turns.map((t) =>
               t.kind === "user" ? (
                 <div key={t.id} className="msg msg-user"><div className="bubble">{t.text}</div></div>

@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import type { AgentTurn } from "../../types";
 import { ApprovalCard } from "../execution/ApprovalCard";
 import { ToolTimeline } from "../execution/ToolTimeline";
+import { Emblem } from "../shared/Emblem";
 
 function Elapsed({ turn }: { turn: AgentTurn }) {
   const [now, setNow] = useState(Date.now());
@@ -27,7 +28,7 @@ export function AgentMessage({ turn, onStop, onAnswer }: Props) {
   const waitingFirstToken = running && !turn.text && !turn.tools.length;
   return (
     <div className="msg msg-agent">
-      <div className="avatar" aria-hidden>☤</div>
+      <div className="avatar" aria-hidden><Emblem /></div>
       <div className="msg-body">
         {turn.reasoning && (
           <details className="reasoning">

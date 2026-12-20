@@ -1,4 +1,5 @@
-import { useHealth } from "../../hooks/useHealth";
+import type { Health } from "../../types";
+import { PromptMeter } from "./PromptMeter";
 
 function Dot({ state, label, title }: { state: "ok" | "idle" | "down"; label: string; title?: string }) {
   return (
@@ -9,8 +10,7 @@ function Dot({ state, label, title }: { state: "ok" | "idle" | "down"; label: st
   );
 }
 
-export function StatusBar() {
-  const { health, error } = useHealth();
+export function StatusBar({ health, error }: { health: Health | null; error: string | null }) {
   if (!health) return <div className="statusbar"><Dot state="down" label="Backend offline" title={error ?? ""} /></div>;
   return (
     <div className="statusbar">
@@ -22,9 +22,10 @@ export function StatusBar() {
       />
       <Dot
         state={health.model_server.running ? "ok" : "idle"}
-        label={health.model_server.running ? "Model loaded" : "Model idle (loads on first message)"}
+        label={health.model_server.running ? "Model server up" : "Model idle (loads on first message)"}
         title={health.model_server.url ?? ""}
       />
+      <span className="status-item status-right"><PromptMeter warmup={health.warmup} compact /></span>
     </div>
   );
 }
