@@ -7,7 +7,9 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings, load_api_key
 from app.harness.hermes_client import HermesClient
+from app.knowledge.store import KnowledgeStore
 from app.main import create_app
+from conftest import FakeEmbedder
 
 RUN_ID = "run_" + "a" * 32
 SSE = (
@@ -42,7 +44,7 @@ def ctx(tmp_path):
     seen: list[httpx.Request] = []
     settings = Settings(hermes_home=tmp_path, allowed_hosts=("testserver", "127.0.0.1"))
     client = HermesClient("http://hermes", lambda: "test-key", transport=httpx.MockTransport(fake_hermes(seen)))
-    with TestClient(create_app(settings, client)) as tc:
+    with TestClient(create_app(settings, client, knowledge=KnowledgeStore(tmp_path / "kb.sqlite", FakeEmbedder()), bootstrap=False)) as tc:
         yield tc, seen
 
 
@@ -103,7 +105,7 @@ def test_foreign_origin_and_host_blocked(ctx):
 def test_missing_key_is_503(tmp_path):
     settings = Settings(hermes_home=tmp_path, allowed_hosts=("testserver",))
     client = HermesClient("http://hermes", lambda: None, transport=httpx.MockTransport(fake_hermes([])))
-    with TestClient(create_app(settings, client)) as tc:
+    with TestClient(create_app(settings, client, knowledge=KnowledgeStore(tmp_path / "kb.sqlite", FakeEmbedder()), bootstrap=False)) as tc:
         assert tc.post("/api/runs", json={"input": "x"}).status_code == 503
 
 
