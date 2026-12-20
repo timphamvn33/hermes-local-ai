@@ -134,6 +134,8 @@ that `npm run dev` opened.
 | **Tools** (`#tools`) | Turn Hermes toolsets and MCP servers on/off. Upload a tool: a Python MCP server file (start from [mcp-servers/templates/example_tool.py](mcp-servers/templates/example_tool.py)). It is saved to `mcp-servers/user/` and registered with Hermes. |
 | **Skills** (`#skills`) | Turn skills on/off (one at a time, per category, or all). Upload a `SKILL.md`. It is saved to `skills/uploaded/` and Hermes sees it right away. |
 | **Knowledge** (`#knowledge`) | Drop PDF / txt / md / csv / json / code files. They are chunked, embedded and searchable; the agent uses the `knowledge_search` tool and cites file + page. Has a test search box. |
+| **Tools → Accounts** | GitHub, Gmail, YouTube, Facebook. Press **Log in** and sign in yourself in a window of the agent's own Chromium profile (`data/browser-profile`); no password goes through the app. Per site: on/off, and **Ask first** (an approval card before the agent clicks, types, sends or posts) or **Bypass**. Enforced by a Hermes `pre_tool_call` hook ([infrastructure/hooks/browser_guard.py](infrastructure/hooks/browser_guard.py)). |
+| **Monitor** (`#monitor`) | This chat's context-window fill, auto-compact on/off + threshold (Hermes `compression.*`), generation speed (current / highest / lowest / average tok/s), VRAM use with a near-ceiling warning. The same figures are in the status bar. |
 
 Notes:
 - Each switch makes the **next** message slower once, because the prompt cache is rebuilt. The backend warms it up again for you.
@@ -232,6 +234,8 @@ hermes-local-ai/
 - [x] Skills page: search, per-category and all on/off, `SKILL.md` upload, delete.
 - [x] Knowledge page and RAG: PDF/text ingest, hybrid BM25 + vector search, `knowledge_search` MCP tool. Verified: the agent answered from an uploaded PDF and cited the page.
 - [x] Evals after the changes: 12/12 in 61.9 s (no regression).
+- [x] Monitor: context fill per chat (llama-server slots), auto-compact switch, tok/s stats (llama-server metrics), VRAM (nvidia-smi).
+- [x] Accounts through the agent's logged-in browser, with a hook that blocks turned-off sites and asks before writes. Verified live: blocked when off, reading allowed, typing on GitHub raised an approval card and "deny" stopped it.
 
 ### Not done yet
 

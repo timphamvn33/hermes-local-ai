@@ -55,6 +55,7 @@ class HermesAdmin:
         self.user_tools = repo_root / "mcp-servers" / "user"
         self.python = repo_root / ".venv" / "Scripts" / "python.exe"
         self._write = asyncio.Lock()
+        self._cfg_cache: tuple[tuple[int, int], dict] | None = None
 
     # ---------- plumbing ----------
     def _run_sync(self, args: list[str], stdin: str | None, timeout: int) -> str:
@@ -75,10 +76,18 @@ class HermesAdmin:
         return await asyncio.to_thread(self._run_sync, list(args), stdin, timeout)
 
     def config(self) -> dict:
+        """Parsed config.yaml, cached until the file changes (the UI polls telemetry every second)."""
+        path = self.home / "config.yaml"
         try:
-            return yaml.safe_load((self.home / "config.yaml").read_text(encoding="utf-8")) or {}
+            stamp = (path.stat().st_mtime_ns, path.stat().st_size)
+            if self._cfg_cache and self._cfg_cache[0] == stamp:
+                return self._cfg_cache[1]
+            cfg = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         except (OSError, yaml.YAMLError):
             return {}
+        cfg = cfg if isinstance(cfg, dict) else {}
+        self._cfg_cache = (stamp, cfg)
+        return cfg
 
     def _skills_cfg(self) -> dict:
         s = self.config().get("skills")
@@ -105,6 +114,25 @@ class HermesAdmin:
             await self._mcp_add("knowledge", self.repo / "mcp-servers" / "knowledge" / "knowledge_mcp.py")
             done.append("mcp:knowledge")
         return done
+
+    # ---------- context compression (auto-compact) ----------
+    def compression(self) -> dict:
+        """Hermes's automatic context compression: on/off and the fill fraction that triggers it."""
+        c = self.config().get("compression")
+        c = c if isinstance(c, dict) else {}
+        try:
+            threshold = float(c.get("threshold", 0.5))
+        except (TypeError, ValueError):
+            threshold = 0.5
+        return {"enabled": bool(c.get("enabled", True)), "threshold": threshold}
+
+    async def set_compression(self, enabled: bool | None, threshold: float | None) -> dict:
+        async with self._write:
+            if enabled is not None:
+                await self.cli("config", "set", "compression.enabled", "true" if enabled else "false")
+            if threshold is not None:
+                await self.cli("config", "set", "compression.threshold", f"{threshold:.2f}")
+        return self.compression()
 
     # ---------- toolsets ----------
     async def toolsets(self) -> list[dict]:
