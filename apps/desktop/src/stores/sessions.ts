@@ -17,7 +17,8 @@ type Action =
   | { type: "delete"; id: string }
   | { type: "send"; sessionId: string; user: Turn; agent: AgentTurn }
   | { type: "patch"; sessionId: string; turnId: string; fn: (t: AgentTurn) => AgentTurn }
-  | { type: "hermesSession"; sessionId: string; hermesSessionId: string };
+  | { type: "hermesSession"; sessionId: string; hermesSessionId: string }
+  | { type: "context"; sessionId: string; turnId: string; tokens: number };
 
 const blank = (): Session => ({ id: uid(), title: "New chat", turns: [], updatedAt: Date.now() });
 
@@ -75,6 +76,15 @@ function reducer(state: State, a: Action): State {
       }));
     case "hermesSession":
       return mapSession(state, a.sessionId, (s) => ({ ...s, hermesSessionId: a.hermesSessionId }));
+    case "context": {
+      const s = state.sessions.find((x) => x.id === a.sessionId);
+      const t = s?.turns.find((x) => x.id === a.turnId);
+      if (!t || t.kind !== "agent" || (t.context ?? 0) >= a.tokens) return state; // only ever grows
+      return mapSession(state, a.sessionId, (x) => ({
+        ...x,
+        turns: x.turns.map((y) => (y.id === a.turnId && y.kind === "agent" ? { ...y, context: a.tokens } : y)),
+      }));
+    }
   }
 }
 
@@ -210,6 +220,10 @@ export function useSessions() {
     send,
     stop,
     answer,
+    noteContext: useCallback(
+      (sessionId: string, turnId: string, tokens: number) => dispatch({ type: "context", sessionId, turnId, tokens }),
+      [],
+    ),
     newChat: () => dispatch({ type: "new" }),
     select: (id: string) => dispatch({ type: "select", id }),
     remove: (id: string) => dispatch({ type: "delete", id }),

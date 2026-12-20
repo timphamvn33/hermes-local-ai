@@ -23,19 +23,25 @@ export function ApprovalCard({ prompt, onAnswer }: { prompt: ApprovalPrompt; onA
     }
   };
   const closed = Boolean(prompt.answered || prompt.settled);
+  // Raised by the app's browser guard (a Hermes hook): description = "<what>\n\n<the agent's code>".
+  const account = Boolean(prompt.command?.includes("(plugin approval rule)"));
+  const [what, ...rest] = (prompt.description ?? "").split("\n\n");
+  const code = account ? rest.join("\n\n") : prompt.command;
+  // "Always" would silently bypass the per-service setting (Tools > Accounts), so it isn't offered here.
+  const choices = account ? prompt.choices.filter((c) => c !== "always") : prompt.choices;
   const title = prompt.answered
     ? `Answered: ${LABELS[prompt.answered] ?? prompt.answered}`
     : prompt.settled
       ? "Closed without an answer (timed out) — the action was blocked"
-      : "Hermes wants to run this";
+      : account ? "Hermes wants to act on your account" : "Hermes wants to run this";
   return (
     <div className={`approval ${closed ? "approval-done" : ""}`} role="group" aria-label="Approval required">
       <div className="approval-title">{title}</div>
-      {prompt.description && <div className="approval-desc">{prompt.description}</div>}
-      {prompt.command && <pre className="approval-cmd">{prompt.command}</pre>}
+      {(account ? what : prompt.description) && <div className="approval-desc">{account ? what : prompt.description}</div>}
+      {code && <pre className="approval-cmd">{code}</pre>}
       {!closed && (
         <div className="approval-actions">
-          {prompt.choices.map((c) => (
+          {choices.map((c) => (
             <button key={c} disabled={busy} className={c === "deny" ? "btn btn-danger" : c === "once" ? "btn btn-primary" : "btn"} onClick={() => click(c)}>
               {LABELS[c] ?? c}
             </button>

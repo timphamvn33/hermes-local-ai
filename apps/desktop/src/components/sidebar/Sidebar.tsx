@@ -3,7 +3,7 @@ import { Emblem } from "../shared/Emblem";
 import { Icon } from "../shared/Icon";
 import { ThemeToggle } from "../shared/ThemeToggle";
 
-export type View = "chat" | "tools" | "skills" | "knowledge";
+export type View = "chat" | "tools" | "skills" | "knowledge" | "monitor";
 
 interface Props {
   view: View;
@@ -20,6 +20,7 @@ const NAV: { view: View; label: string; note?: string }[] = [
   { view: "tools", label: "Tools" },
   { view: "skills", label: "Skills" },
   { view: "knowledge", label: "Knowledge", note: "memory" },
+  { view: "monitor", label: "Monitor" },
 ];
 
 export function Sidebar({ view, onView, sessions, activeId, onNew, onSelect, onDelete }: Props) {

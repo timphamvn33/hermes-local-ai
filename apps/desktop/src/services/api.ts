@@ -1,4 +1,6 @@
-import type { Health, KnowledgeDoc, KnowledgeHit, McpServer, RunEvent, Skill, Toolset, UploadResult, Warmup } from "../types";
+import type {
+  Accounts, Health, KnowledgeDoc, KnowledgeHit, McpServer, RunEvent, Skill, Telemetry, Toolset, UploadResult, Warmup,
+} from "../types";
 
 const BASE = "/api";
 
@@ -43,6 +45,23 @@ export const manage = {
   uploadDocs: (files: File[]) => upload<{ results: UploadResult[] }>("/knowledge/upload", "files", files),
   deleteDoc: (id: number) => del(`/knowledge/${id}`),
   search: (query: string, k = 5) => post("/knowledge/search", { query, k }).then((r) => json<{ hits: KnowledgeHit[] }>(r)),
+};
+
+/** Context window, generation speed, VRAM, and Hermes's auto-compact setting. */
+export const monitor = {
+  telemetry: (since?: number) => get<Telemetry>(since ? `/telemetry?since=${since}` : "/telemetry"),
+  resetSpeed: () => post("/telemetry/reset", {}).then((r) => json(r)),
+  setCompression: (body: { enabled?: boolean; threshold?: number }) =>
+    post("/compression", body).then((r) => json<{ enabled: boolean; threshold: number }>(r)),
+};
+
+/** Accounts the agent uses through its own logged-in browser (GitHub, Gmail, YouTube, Facebook). */
+export const accounts = {
+  list: () => get<Accounts>("/accounts"),
+  setup: () => post("/accounts/setup", {}).then((r) => json<Accounts>(r)),
+  update: (id: string, body: { enabled?: boolean; mode?: "ask" | "bypass" }) =>
+    post(`/accounts/${encodeURIComponent(id)}`, body).then((r) => json<Accounts>(r)),
+  login: (id: string) => post(`/accounts/${encodeURIComponent(id)}/login`, {}).then((r) => json(r)),
 };
 
 export const api = {

@@ -19,11 +19,13 @@ function Elapsed({ turn }: { turn: AgentTurn }) {
 
 interface Props {
   turn: AgentTurn;
+  nCtx?: number;
+  compacted?: boolean;
   onStop: () => void;
   onAnswer: (index: number, choice: string) => Promise<void>;
 }
 
-export function AgentMessage({ turn, onStop, onAnswer }: Props) {
+export function AgentMessage({ turn, nCtx, compacted, onStop, onAnswer }: Props) {
   const running = turn.status === "running";
   const waitingFirstToken = running && !turn.text && !turn.tools.length;
   return (
@@ -59,6 +61,12 @@ export function AgentMessage({ turn, onStop, onAnswer }: Props) {
               {turn.usage.input_tokens?.toLocaleString()} in · {turn.usage.output_tokens?.toLocaleString()} out
             </span>
           )}
+          {turn.context != null && (
+            <span title="Tokens in the model's context window for this chat (peak during this reply)">
+              ctx {turn.context.toLocaleString()}{nCtx ? ` (${Math.round((turn.context / nCtx) * 100)}%)` : ""}
+            </span>
+          )}
+          {compacted && <span className="tag" title="Hermes summarized older messages to free up the context window">context compacted</span>}
         </div>
       </div>
     </div>

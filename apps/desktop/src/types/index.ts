@@ -50,6 +50,8 @@ export interface AgentTurn {
   tools: ToolStep[];
   approvals: ApprovalPrompt[];
   usage?: Usage;
+  /** Peak tokens in the model's context window during this turn (from llama-server slots). */
+  context?: number;
   error?: string;
   startedAt: number;
   endedAt?: number;
@@ -121,6 +123,58 @@ export interface KnowledgeHit {
   page: number | null;
   text: string;
   score: number;
+}
+
+export interface Telemetry {
+  model: { loaded: boolean; name: string | null; error: string | null };
+  context: {
+    n_ctx: number | null;
+    used: number | null;
+    updated_at: number | null;
+    peak: number | null; // highest fill since the `since` query time
+    compression: { enabled: boolean; threshold: number; at_tokens: number | null };
+  };
+  speed: {
+    phase: "idle" | "prompt" | "generating";
+    current: number | null; // live while generating, else the last reply's speed
+    live: number | null;
+    last: number | null;
+    min: number | null;
+    max: number | null;
+    avg: number | null;
+    samples: number;
+    prompt: number | null; // prompt-processing tokens/s
+  };
+  gpu:
+    | { available: false }
+    | {
+        available: true;
+        name: string;
+        used_mb: number;
+        total_mb: number;
+        util: number;
+        pct: number;
+        peak_mb: number | null;
+        level: "ok" | "high" | "critical";
+      };
+}
+
+export interface AccountService {
+  id: "github" | "gmail" | "youtube" | "facebook";
+  label: string;
+  home_url: string;
+  enabled: boolean;
+  mode: "ask" | "bypass";
+  logged_in: boolean | null | undefined;
+  login_checked: boolean;
+}
+
+export interface Accounts {
+  ready: boolean;
+  issues: string[];
+  profile_dir: string;
+  browser_open: boolean;
+  services: AccountService[];
 }
 
 export interface UploadResult {

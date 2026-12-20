@@ -4,6 +4,7 @@ import { PromptMeter } from "../../components/shared/PromptMeter";
 import { Switch } from "../../components/shared/Switch";
 import { manage } from "../../services/api";
 import type { McpServer, Toolset, Warmup } from "../../types";
+import { AccountsSection } from "./AccountsSection";
 
 export function ToolsPage({ warmup }: { warmup?: Warmup }) {
   const [toolsets, setToolsets] = useState<Toolset[]>([]);
@@ -55,6 +56,8 @@ export function ToolsPage({ warmup }: { warmup?: Warmup }) {
       </header>
       {error && <div className="banner banner-error">{error}</div>}
       {notice && <div className="banner banner-ok">{notice}</div>}
+
+      <AccountsSection />
 
       <section className="card-section">
         <h2>Built-in toolsets <span className="muted">· {enabledCount} of {toolsets.length} on</span></h2>
