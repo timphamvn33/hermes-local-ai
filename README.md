@@ -10,6 +10,8 @@ local RAG (your own documents), MCP tools and skills you can switch on and off. 
 > The app runs in the browser at `http://localhost:5173`. The native desktop window
 > (Tauri) is configured but not built yet.
 
+![Hermes Agents chat screen: sidebar with Chat, Tools, Skills and Knowledge pages, the start screen, and the status bar](docs/images/app-chat.png)
+
 ---
 
 ## Architecture
